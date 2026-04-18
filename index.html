@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RDPMS Full Technical Architecture — RDSO/SPN/257/2025 v2.0</title>
+<style>
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f8f7f4;
+    --bg-tertiary: #f1efe8;
+    --text-primary: #1a1a18;
+    --text-secondary: #5a5a56;
+    --text-tertiary: #8a8a84;
+    --border-light: rgba(0,0,0,0.10);
+    --border-mid: rgba(0,0,0,0.18);
+    --border-strong: rgba(0,0,0,0.28);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --font-sans: -apple-system, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1c1c1a;
+      --bg-secondary: #242422;
+      --bg-tertiary: #2c2c2a;
+      --text-primary: #e8e6de;
+      --text-secondary: #9a9890;
+      --text-tertiary: #6a6860;
+      --border-light: rgba(255,255,255,0.08);
+      --border-mid: rgba(255,255,255,0.14);
+      --border-strong: rgba(255,255,255,0.22);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    padding: 16px;
+    min-height: 100vh;
+  }
+  h1 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+  .subtitle { font-size: 11px; color: var(--text-secondary); margin-bottom: 12px; }
+  .wrap { width: 100%; overflow-x: auto; padding: 8px 0; }
+  .section-label {
+    font-size: 11px; font-weight: 500; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--text-tertiary);
+    margin: 10px 0 4px 0; padding-left: 4px;
+  }
+  .layer {
+    display: flex; gap: 6px; align-items: flex-start;
+    min-width: 1100px; padding: 4px 0; position: relative;
+  }
+  .layer-badge {
+    writing-mode: vertical-rl; text-orientation: mixed;
+    transform: rotate(180deg); font-size: 10px; font-weight: 500;
+    color: var(--text-tertiary); background: var(--bg-secondary);
+    border-radius: 4px; padding: 6px 3px; min-height: 60px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border-light); min-width: 22px; flex-shrink: 0;
+  }
+  .cols { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+  .card {
+    background: var(--bg-secondary); border: 1px solid var(--border-light);
+    border-radius: var(--radius-md); padding: 7px 9px;
+    min-width: 120px; flex: 1; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .card:hover { border-color: var(--border-strong); background: var(--bg-primary); }
+  .card.active { border-color: #3B8BD4; background: #E6F1FB; }
+  @media (prefers-color-scheme: dark) {
+    .card.active { border-color: #378ADD; background: #042C53; }
+  }
+  .card-title { font-size: 12px; font-weight: 500; color: var(--text-primary); line-height: 1.3; }
+  .card-sub { font-size: 10px; color: var(--text-secondary); margin-top: 2px; line-height: 1.4; }
+  .card-tag {
+    display: inline-block; font-size: 9px; font-weight: 500;
+    padding: 1px 5px; border-radius: 3px; margin-top: 4px; border: 1px solid transparent;
+  }
+  .tag-blue  { background:#E6F1FB; color:#0C447C; border-color:#B5D4F4; }
+  .tag-green { background:#EAF3DE; color:#27500A; border-color:#C0DD97; }
+  .tag-amber { background:#FAEEDA; color:#633806; border-color:#FAC775; }
+  .tag-red   { background:#FCEBEB; color:#791F1F; border-color:#F7C1C1; }
+  .tag-teal  { background:#E1F5EE; color:#085041; border-color:#9FE1CB; }
+  .tag-purple{ background:#EEEDFE; color:#3C3489; border-color:#CECBF6; }
+  .tag-gray  { background:#F1EFE8; color:#444441; border-color:#D3D1C7; }
+  @media (prefers-color-scheme: dark) {
+    .tag-blue  { background:#042C53; color:#85B7EB; border-color:#185FA5; }
+    .tag-green { background:#173404; color:#97C459; border-color:#3B6D11; }
+    .tag-amber { background:#412402; color:#EF9F27; border-color:#854F0B; }
+    .tag-red   { background:#501313; color:#F09595; border-color:#A32D2D; }
+    .tag-teal  { background:#04342C; color:#5DCAA5; border-color:#0F6E56; }
+    .tag-purple{ background:#26215C; color:#AFA9EC; border-color:#534AB7; }
+    .tag-gray  { background:#2C2C2A; color:#B4B2A9; border-color:#5F5E5A; }
+  }
+  .arrow-row {
+    display: flex; align-items: center; justify-content: center;
+    min-width: 1100px; padding: 0 26px; gap: 0;
+  }
+  .arr-line { flex: 1; height: 2px; background: var(--border-mid); }
+  .arr-label {
+    font-size: 10px; color: var(--text-tertiary); background: var(--bg-primary);
+    padding: 1px 6px; border-radius: 10px; border: 1px solid var(--border-light);
+    white-space: nowrap; margin: 0 6px;
+  }
+  .arr-head {
+    width: 7px; height: 7px;
+    border-right: 2px solid var(--border-mid);
+    border-bottom: 2px solid var(--border-mid);
+    transform: rotate(-45deg); flex-shrink: 0;
+  }
+  .detail-panel {
+    background: var(--bg-secondary); border: 1px solid var(--border-mid);
+    border-radius: var(--radius-lg); padding: 14px 16px;
+    margin: 8px 0; display: none;
+  }
+  .detail-panel.open { display: block; }
+  .dp-title {
+    font-size: 13px; font-weight: 500; color: var(--text-primary);
+    margin-bottom: 8px;
+  }
+  .dp-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px;
+  }
+  .dp-item {
+    background: var(--bg-primary); border: 1px solid var(--border-light);
+    border-radius: 6px; padding: 6px 10px;
+  }
+  .dp-k { font-size: 10px; color: var(--text-tertiary); margin-bottom: 1px; }
+  .dp-v { font-size: 11px; color: var(--text-primary); line-height: 1.4; }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px;
+  }
+  .leg-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text-secondary); }
+  .leg-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .station-banner {
+    background: linear-gradient(90deg, #E6F1FB 0%, #EEEDFE 100%);
+    border: 1px solid #B5D4F4; border-radius: var(--radius-md);
+    padding: 6px 12px; font-size: 11px; color: #0C447C; font-weight: 500;
+    margin-bottom: 6px; min-width: 1100px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .station-banner { background: linear-gradient(90deg,#042C53 0%,#26215C 100%); border-color:#185FA5; color:#85B7EB; }
+  }
+  .footer {
+    font-size: 10px; color: var(--text-tertiary);
+    border-top: 1px solid var(--border-light);
+    padding-top: 8px; min-width: 1100px; margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+
+<h1>RDPMS Full Technical Architecture — RDSO/SPN/257/2025 v2.0</h1>
+<div class="subtitle">Demo station: MIU (single-line station, NCR/PYRJ division) · Click any block for technical details</div>
+
+<div class="wrap">
+
+<div class="legend">
+  <div class="leg-item"><div class="leg-dot" style="background:#3B8BD4"></div>Sensor/IoT layer</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#3B6D11"></div>Data logger path</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#BA7517"></div>Edge/gateway</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#534AB7"></div>Cloud/ISP</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#993C1D"></div>Alert / threshold</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#636363"></div>Standard protocol</div>
+</div>
+
+<div class="station-banner">📍 Demo Station: MIU · Assets: 4× Point Machine (EOP), 6× LED Signal, 4× DC Track Circuit (DCT), 2× AFTC, 1× IPS, 1× Data Logger (IRS S-99), 1× ELD, 1× UFSBI, 2× LC Gates, outdoor temp/humidity</div>
+
+<!-- LAYER 1 -->
+<div class="section-label">① Field assets (outdoor) — Location boxes / signal posts</div>
+<div class="layer">
+  <div class="layer-badge">FIELD</div>
+  <div class="cols">
+    <div class="card" onclick="show('pt')">
+      <div class="card-title">Point Machine (EOP)</div>
+      <div class="card-sub">4× at MIU · Clamp/clip type</div>
+      <span class="card-tag tag-blue">Non-intrusive CT sensor</span>
+      <span class="card-tag tag-amber">V: 0–150 VDC · I: 0–10 ADC</span>
+    </div>
+    <div class="card" onclick="show('sig')">
+      <div class="card-title">LED Signals (Main/Shunt)</div>
+      <div class="card-sub">6× · HPR/ECR/HR relay contacts</div>
+      <span class="card-tag tag-blue">Voltage sensor 0–150 VAC</span>
+      <span class="card-tag tag-blue">Current sensor 0–1 AAC</span>
+    </div>
+    <div class="card" onclick="show('tc')">
+      <div class="card-title">DC Track Circuit</div>
+      <div class="card-sub">4× DCT · Feed &amp; relay end</div>
+      <span class="card-tag tag-blue">Voltage 0–10 VDC clusters A/B</span>
+      <span class="card-tag tag-blue">Current 0–1 ADC</span>
+    </div>
+    <div class="card" onclick="show('aftc')">
+      <div class="card-title">AFTC</div>
+      <div class="card-sub">2× · PF contacts + sensor</div>
+      <span class="card-tag tag-blue">Via diagnostic port (OEM protocol)</span>
+      <span class="card-tag tag-gray">Optional: Zonal Railway</span>
+    </div>
+    <div class="card" onclick="show('elb')">
+      <div class="card-title">LC Gate / ELB</div>
+      <div class="card-sub">2× gates · AC + DC barrier</div>
+      <span class="card-tag tag-blue">Motor V/I at 20 ms during op</span>
+      <span class="card-tag tag-amber">Close/open current signature</span>
+    </div>
+    <div class="card" onclick="show('env')">
+      <div class="card-title">Env. Sensors</div>
+      <div class="card-sub">Relay rm / IPS rm / outdoor / loc box</div>
+      <span class="card-tag tag-teal">Temp: TEMPRRR, TEMPIPS…</span>
+      <span class="card-tag tag-teal">Humidity: HUMDRRR, HUMDIPS…</span>
+    </div>
+  </div>
+</div>
+
+<div id="detail-pt" class="detail-panel">
+  <div class="dp-title">⚙️ Point Machine (EOP) — Full Technical Detail</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Params captured (Sensor)</div><div class="dp-v">VPT 110 DC Loc N (0–150V DC), VPT 110 DC Loc R, IPT N (0–10A DC), IPT R, NWKR/RWKR/NWCR/RWCR relay status (digital)</div></div>
+    <div class="dp-item"><div class="dp-k">Sampling rate</div><div class="dp-v">20 ms during operation (configurable from RDPMS app). Static: change &gt;±2% of operating value only</div></div>
+    <div class="dp-item"><div class="dp-k">Sensor type</div><div class="dp-v">Non-intrusive CT for current. High-impedance galvanic isolated for voltage (≥2.5 kV withstand, ≤1 mA load)</div></div>
+    <div class="dp-item"><div class="dp-k">Sensor accuracy</div><div class="dp-v">Class 1 per IEC 60688. Current ≤2% error. Drift &lt;2%/year. Annual recalibration via NABL/Govt lab</div></div>
+    <div class="dp-item"><div class="dp-k">Prediction logic thresholds</div><div class="dp-v">LD1=80%, LD2=90%, HD=150% of avg 15-day value. Predictive alert if V or I &lt; LD1% for entire operation duration. Checked per operation</div></div>
+    <div class="dp-item"><div class="dp-k">Failure logic</div><div class="dp-v">NWKR/RWKR remains DOWN for &gt;configured time after operation → "PT STUCK" alert. VPT &lt; Min fail value for 10 sec → "PT VOLT FAIL"</div></div>
+    <div class="dp-item"><div class="dp-k">AI/ML inputs</div><div class="dp-v">Motor current + voltage signature during entire N↔R operation, operation time, slipping pattern, temperature, humidity, alert feedback</div></div>
+    <div class="dp-item"><div class="dp-k">Digital status source</div><div class="dp-v">NWKR, RWKR, NWCR, RWCR via Data Logger PF contacts (IRS S-99 protocol). Stable status only (chattering excluded)</div></div>
+    <div class="dp-item"><div class="dp-k">Interlock instruments</div><div class="dp-v">NWKR (normal-reverse lock relay), RWKR, NWCR (normal-reverse check relay), RWCR — all monitored via datalogger</div></div>
+    <div class="dp-item"><div class="dp-k">Wire colour / routing</div><div class="dp-v">Colour-coded per Zonal Railway scheme. Sensor wires NOT parallel to dynamic OHE conductors. Armoured cable preferred</div></div>
+  </div>
+</div>
+
+<div id="detail-sig" class="detail-panel">
+  <div class="dp-title">🚦 LED Signal — Full Technical Detail</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Signal types</div><div class="dp-v">Main (LED/LER), Shunt (LES), Calling On (LEC), Route (LER) — each has separate sensor count</div></div>
+    <div class="dp-item"><div class="dp-k">Relay interlocks monitored</div><div class="dp-v">Main: HECR (lit status), HR (AC feed relay). Shunt: SH-ECROFF, SH-ECRON, SH-HR. Calling ON: HECRCO, HR-CO. Route: UECR, UHR</div></div>
+    <div class="dp-item"><div class="dp-k">Parameters (Sensor)</div><div class="dp-v">HPR voltage at loc box (0–150V), Aspect voltage (e.g. 90–131V AC), Aspect current (87–93 mA AC). Min safe/fail defined per asset</div></div>
+    <div class="dp-item"><div class="dp-k">Prediction threshold</div><div class="dp-v">Aspect V &lt; LD% of avg (LD=90 default) sustained for 15 sec → "SIG VOLT LOW" predictive alert</div></div>
+    <div class="dp-item"><div class="dp-k">Failure logic</div><div class="dp-v">HECR DOWN + HR UP → signal extinguished despite feed OK → "SIG LAMP FAIL". V &lt; Min fail for 10 sec → "SIG VOLT FAIL"</div></div>
+    <div class="dp-item"><div class="dp-k">Sensor range cluster</div><div class="dp-v">Cluster D: 0–150 VAC. Cluster H: 0–1 AAC. Three sensors per main signal (HPR, aspect V, aspect I)</div></div>
+  </div>
+</div>
+
+<div id="detail-tc" class="detail-panel">
+  <div class="dp-title">🛤️ DC Track Circuit — Full Technical Detail</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Parameters</div><div class="dp-v">TFC charger output V, V across choke (feed), V across rail feed, V across rail relay, V across choke relay, V across track relay. All cluster A/B/E</div></div>
+    <div class="dp-item"><div class="dp-k">Current sensors</div><div class="dp-v">Feed end current at rail (0–1 ADC), relay end current (0–400 mA DC). Battery charging/discharging current (0–50 ADC)</div></div>
+    <div class="dp-item"><div class="dp-k">Battery AI/ML inputs</div><div class="dp-v">Charging current pattern, discharging pattern, voltage during charge/discharge, voltage at full charge, ambient temp/humidity, alert feedback</div></div>
+    <div class="dp-item"><div class="dp-k">Prediction logic</div><div class="dp-v">Track relay V &lt; LD% of avg for 15 sec → "TC RELAY VOLT LOW". Feed V + Relay V correlation for ballast resistance estimation by ML</div></div>
+    <div class="dp-item"><div class="dp-k">Relay interlocks</div><div class="dp-v">Track relay PF contacts via Data Logger. Joint status for block proving integration</div></div>
+  </div>
+</div>
+
+<div id="detail-aftc" class="detail-panel">
+  <div class="dp-title">AFTC / Axle Counter — Technical Detail</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Sensor parameters</div><div class="dp-v">Equipment power supply V (VAXCO EQ), equipment current (IAXCO EQ), 24 VDC to VPR relay (VAXCO 24 DC LOC), VPR input (VAXCO 24 DC VPR I/P)</div></div>
+    <div class="dp-item"><div class="dp-k">Digital via datalogger</div><div class="dp-v">VPR (Vital Proving Relay) PF contacts, reset contact status. Stable status only</div></div>
+    <div class="dp-item"><div class="dp-k">Diagnostic port</div><div class="dp-v">OEM protocol shared by Zonal Railway (Eldyne/CEL/Siemens/Frauscher/Medha/GG Tronics/Sigma Altpro). RDPMS vendor integrates if available</div></div>
+    <div class="dp-item"><div class="dp-k">Interlock instruments</div><div class="dp-v">VPR (vital proving relay), NVEPR (non-vital error proving relay). SSDAC/MSDAC/HASSDAC asset_type_ids: SSE/MSE/HAG</div></div>
+  </div>
+</div>
+
+<div id="detail-elb" class="detail-panel">
+  <div class="dp-title">LC Gate / ELB — Technical Detail</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">AC ELB parameters</div><div class="dp-v">VELB-A AC, VELB-B AC (feed to motor). IELB-A/B AC CLOSE, IELB-A/B AC OPEN. Captured at 20 ms intervals during operation</div></div>
+    <div class="dp-item"><div class="dp-k">DC ELB parameters</div><div class="dp-v">VELB-A/B DC, IELB-A/B DC CLOSE, IELB-A/B DC OPEN</div></div>
+    <div class="dp-item"><div class="dp-k">Relay contacts</div><div class="dp-v">Close button relay V, Closed &amp; Locked indication relay V, Final slot relay status via Datalogger</div></div>
+    <div class="dp-item"><div class="dp-k">AI/ML</div><div class="dp-v">Motor V+I signature during full close/open cycle, operation time, alert feedback, weather (temp/humidity)</div></div>
+  </div>
+</div>
+
+<div id="detail-env" class="detail-panel">
+  <div class="dp-title">Environmental Sensors — Technical Detail</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Rooms monitored</div><div class="dp-v">Relay Room (RR/F0), IPS Room (IPS/F1), Battery Room (BATT/F2), Maintainer Room (MAIN/F3), Generator Room (GEN/F4), Outdoor (F5), Location Box (F6)</div></div>
+    <div class="dp-item"><div class="dp-k">Parameter codes</div><div class="dp-v">TEMPRRR, HUMDRRR, TEMPIPS, HUMDIPS, TEMPBATT, HUMDBATT, TEMPOUTDOOR, HUMDOUTDOOR, TEMPLOC, HUMDLOC. parameter_type_id: 50 (temp°C), 51 (humidity %RH)</div></div>
+    <div class="dp-item"><div class="dp-k">Door contact</div><div class="dp-v">DOORRR (relay room door open/close) — digital input from datalogger or IoT. parameter_type_id: 40</div></div>
+    <div class="dp-item"><div class="dp-k">Use in ML</div><div class="dp-v">Correlate with asset parameter drift. Axle counter threshold fine-tuned by ambient temp + induced voltage level</div></div>
+  </div>
+</div>
+
+<!-- ARROW 1 -->
+<div class="arrow-row">
+  <div class="arr-line"></div>
+  <div class="arr-label">Sensor wire (shielded, armoured) · Non-intrusive CT/HI-Z voltage transducer · EMI per IEC 61326 Table-2</div>
+  <div class="arr-line"></div>
+  <div class="arr-head"></div>
+</div>
+
+<!-- LAYER 2 -->
+<div class="section-label">② IoT Devices — Location box / relay room (one per asset cluster)</div>
+<div class="layer">
+  <div class="layer-badge">IoT</div>
+  <div class="cols">
+    <div class="card" onclick="show('iot-hw')">
+      <div class="card-title">IoT Device Hardware</div>
+      <div class="card-sub">Embedded microcontroller · DIN rail / panel mount</div>
+      <span class="card-tag tag-blue">24V DC IPS (±20%/−30%) or 110V AC</span>
+      <span class="card-tag tag-amber">10 lakh event FIFO memory</span>
+      <span class="card-tag tag-red">RDSO/SPN/144 · IEC 61326 T2</span>
+    </div>
+    <div class="card" onclick="show('iot-scan')">
+      <div class="card-title">Scanning &amp; Data Selection</div>
+      <div class="card-sub">Configurable from RDPMS application</div>
+      <span class="card-tag tag-blue">20 ms scan (Point/ELB motor ops)</span>
+      <span class="card-tag tag-blue">±2% change threshold (analogue)</span>
+      <span class="card-tag tag-green">Digital: every state change UP↔DN</span>
+    </div>
+    <div class="card" onclick="show('iot-mem')">
+      <div class="card-title">Local Storage &amp; Buffer</div>
+      <div class="card-sub">Power-fail safe FIFO ring buffer</div>
+      <span class="card-tag tag-purple">Min 10 lakh events</span>
+      <span class="card-tag tag-gray">FIFO — latest data retained</span>
+      <span class="card-tag tag-amber">No data loss on comm failure</span>
+    </div>
+    <div class="card" onclick="show('iot-sec')">
+      <div class="card-title">Security &amp; Tamper</div>
+      <div class="card-sub">Firmware + hardware protection</div>
+      <span class="card-tag tag-red">TEC 31318:2025 IoT security</span>
+      <span class="card-tag tag-red">Tamper-proof enclosure + lock</span>
+      <span class="card-tag tag-gray">10% spare channels min</span>
+    </div>
+    <div class="card" onclick="show('iot-comm')">
+      <div class="card-title">IoT→Gateway Comm</div>
+      <div class="card-sub">Wired primary + wireless backup</div>
+      <span class="card-tag tag-blue">PIJF/Quad cable or dark OFC</span>
+      <span class="card-tag tag-teal">LoRa / Zigbee / 4G LTE</span>
+      <span class="card-tag tag-amber">Cluster aggregation before gateway</span>
+    </div>
+  </div>
+</div>
+
+<div id="detail-iot-hw" class="detail-panel">
+  <div class="dp-title">⚙️ IoT Device Hardware Specs</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Power supply</div><div class="dp-v">Primary: 24V DC (+20%/−30%) from IPS. Secondary: 110V AC to 24V DC industrial-grade DIN-rail adapter</div></div>
+    <div class="dp-item"><div class="dp-k">Form factor</div><div class="dp-v">Modular, scalable. Rack / DIN rail / panel mountable. Fits existing location boxes. Powder-coated, locking enclosure</div></div>
+    <div class="dp-item"><div class="dp-k">Hardware utilisation</div><div class="dp-v">Max 70% CPU/RAM/storage during normal operation. Verifiable externally or via display</div></div>
+    <div class="dp-item"><div class="dp-k">Environmental rating</div><div class="dp-v">RDSO/SPN/144: dry heat, cold, damp heat (cyclic &amp; steady), salt mist, dust, bump, shock, vibration, EMI/EMC. 72 hr type test continuous</div></div>
+    <div class="dp-item"><div class="dp-k">Analog input channels</div><div class="dp-v">Voltage (cluster A–D), Current (cluster E–H). +10% spare channels. Max load 1 mA/channel</div></div>
+    <div class="dp-item"><div class="dp-k">Digital input channels</div><div class="dp-v">PF contacts from relays (if not via datalogger). Debouncing to exclude relay chattering</div></div>
+    <div class="dp-item"><div class="dp-k">Real-time clock</div><div class="dp-v">Synchronized from Station Gateway (GPS/IRNSS primary, NTP API secondary). Time stamp format: DD-MM-YYYY HH:mm:ss.SSS IST</div></div>
+    <div class="dp-item"><div class="dp-k">Configuration interface</div><div class="dp-v">Laptop / mobile via USB or WiFi. View live channel values. Download logs and audit trail of unauthorized access</div></div>
+    <div class="dp-item"><div class="dp-k">Calibration</div><div class="dp-v">Factory calibrated. On-site recalibration at install. Annual drift check (max 2% drift/year). NABL/Govt lab certified tools</div></div>
+    <div class="dp-item"><div class="dp-k">SPD protection</div><div class="dp-v">Appropriate SPDs on data lines and power per RDSO/SPN/165/2023 Ver 4.0 + Lightning guidelines 01.01.2025</div></div>
+  </div>
+</div>
+
+<div id="detail-iot-scan" class="detail-panel">
+  <div class="dp-title">📡 Scanning Logic &amp; Data Selection Rules</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Continuous analogue params</div><div class="dp-v">Track circuit V/I, signal lamp V/I: send only when |change| &gt; ±2% of operating standard value. Skip transient transitions until settled</div></div>
+    <div class="dp-item"><div class="dp-k">Event-based params (Point/ELB)</div><div class="dp-v">Capture V+I at 20 ms from operation start to end. Store as array. Timestamp of first value only; rest inferred at 20 ms offsets</div></div>
+    <div class="dp-item"><div class="dp-k">Digital params</div><div class="dp-v">Sample on every state change (UP↔DN). Stable-state only (chattering excluded). 00=DN, 01=UP in packet "prv" field</div></div>
+    <div class="dp-item"><div class="dp-k">Health status</div><div class="dp-v">IoT sends sensor health (sh_id) + IoT health (ioth_id) periodically. Every 30 min or as configured (config_id=02)</div></div>
+    <div class="dp-item"><div class="dp-k">Config commands</div><div class="dp-v">config_id=01: data packet freq (default 5s). config_id=03: % variation threshold (default 2%). config_id=04: motor scan rate (default 20ms)</div></div>
+  </div>
+</div>
+<div id="detail-iot-mem" class="detail-panel">
+  <div class="dp-title">💾 Local Memory &amp; Buffer Specs</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Capacity</div><div class="dp-v">Minimum 10 lakh (1,000,000) events. FIFO ring buffer — oldest overwritten first, ensuring latest data always available</div></div>
+    <div class="dp-item"><div class="dp-k">Power-fail safety</div><div class="dp-v">Non-volatile storage. No data loss on power failure or communication failure. Data integrity guaranteed</div></div>
+    <div class="dp-item"><div class="dp-k">Event definition</div><div class="dp-v">Each sensor reading with timestamp = one event. For point motor operation: array of 20ms samples = one event record</div></div>
+  </div>
+</div>
+<div id="detail-iot-sec" class="detail-panel">
+  <div class="dp-title">🔒 IoT Security Specifications</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Standard compliance</div><div class="dp-v">TEC 31318:2025 (or latest) — Telecom Engineering Centre Code of Practice for securing Consumer IoT. Declaration submitted to RDSO during approval</div></div>
+    <div class="dp-item"><div class="dp-k">Hardware security</div><div class="dp-v">Tamper-proof enclosure with lock. Unauthorized access logged. Physical alarm on enclosure breach</div></div>
+    <div class="dp-item"><div class="dp-k">Software security</div><div class="dp-v">Firmware vulnerability protection. Version control per RDSO/SPN/144. Audit log of unauthorized access downloadable via laptop/mobile</div></div>
+    <div class="dp-item"><div class="dp-k">Spare capacity</div><div class="dp-v">Minimum 10% or 2 spare channels (whichever greater) for future augmentation without hardware change</div></div>
+  </div>
+</div>
+<div id="detail-iot-comm" class="detail-panel">
+  <div class="dp-title">📶 IoT→Gateway Communication Protocols</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Primary wired (indoor)</div><div class="dp-v">RS485 / RS232 serial. RJ45 Ethernet (copper). LC port (fiber optic, IEC 61754-20). PIJF/Quad cable for outdoor location boxes</div></div>
+    <div class="dp-item"><div class="dp-k">Wireless option</div><div class="dp-v">LoRa (long range, licence-free band), Zigbee, 4G/LTE for IBS / LC gate IoTs far from station. Puck-mount antenna with gasket seal</div></div>
+    <div class="dp-item"><div class="dp-k">Clustering</div><div class="dp-v">IoTs on same side of track aggregated into network cluster before sending to gateway. Reduces gateway connection count</div></div>
+    <div class="dp-item"><div class="dp-k">Redundancy</div><div class="dp-v">One wired + one wireless interface mandatory for reliability. Zonal Railway selects based on site conditions</div></div>
+    <div class="dp-item"><div class="dp-k">Time sync</div><div class="dp-v">IoT time synchronized from Station Gateway. Gateway holds GPS/IRNSS clock as fallback. NTP API is primary reference</div></div>
+  </div>
+</div>
+
+<!-- ARROW 2 -->
+<div class="arrow-row">
+  <div class="arr-line"></div>
+  <div class="arr-label">IRS S-99 Data Logger protocol · RS232/RS485 / RJ45 / LC-fiber to Station Gateway · Wired + wireless redundant</div>
+  <div class="arr-line"></div>
+  <div class="arr-head"></div>
+</div>
+
+<!-- LAYER 3 -->
+<div class="section-label">③ Data Logger &amp; IPS — Indoor relay room interface (mandatory inputs to gateway)</div>
+<div class="layer">
+  <div class="layer-badge">DATA LOGGER</div>
+  <div class="cols">
+    <div class="card" onclick="show('dl')">
+      <div class="card-title">Data Logger (IRS S-99)</div>
+      <div class="card-sub">Existing install — relay room · No re-wiring</div>
+      <span class="card-tag tag-green">Relay PF contacts (all vital relays)</span>
+      <span class="card-tag tag-green">IPS PF contacts, SPD status, ELD</span>
+      <span class="card-tag tag-green">Block instrument relay status</span>
+      <span class="card-tag tag-green">RTU data from LC gate/goomty</span>
+    </div>
+    <div class="card" onclick="show('ips')">
+      <div class="card-title">IPS (Integrated Power Supply)</div>
+      <div class="card-sub">Diagnostic port per RDSO/SPN/165/2023</div>
+      <span class="card-tag tag-amber">110V DC bus + all AC/DC-DC outputs</span>
+      <span class="card-tag tag-amber">Battery charge/discharge current</span>
+      <span class="card-tag tag-amber">220V AC input</span>
+      <span class="card-tag tag-green">Modbus register map (Annexure-I)</span>
+    </div>
+    <div class="card" onclick="show('spd')">
+      <div class="card-title">SPD / ELD Monitoring</div>
+      <div class="card-sub">Via datalogger PF contacts</div>
+      <span class="card-tag tag-red">SPD status (blown/healthy)</span>
+      <span class="card-tag tag-red">ELD channels 1–16 (ELDCH1–16)</span>
+      <span class="card-tag tag-red">Earth leakage: digital 00/01</span>
+    </div>
+    <div class="card" onclick="show('block')">
+      <div class="card-title">Block Instruments / UFSBI</div>
+      <div class="card-sub">SGE/DDT/PBT/NLT type</div>
+      <span class="card-tag tag-purple">Relay PF contacts via datalogger</span>
+      <span class="card-tag tag-blue">Line current: non-intrusive sensor</span>
+      <span class="card-tag tag-purple">VUFSBI EQ + IUFSBI EQ sensors</span>
+    </div>
+  </div>
+</div>
+
+<div id="detail-dl" class="detail-panel">
+  <div class="dp-title">📋 Data Logger — Technical Integration</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Protocol</div><div class="dp-v">IRS S-99/2006 (or latest). Station Gateway has built-in protocol converter/interface port for Data Logger</div></div>
+    <div class="dp-item"><div class="dp-k">What it provides</div><div class="dp-v">Status of all vital relays (NWKR, RWKR, NWCR, RWCR, HECR, HR, ECR, TPR, TPWR etc.), IPS PF contacts, SPD blown contacts, ELD contacts, door contacts</div></div>
+    <div class="dp-item"><div class="dp-k">Why reused</div><div class="dp-v">Avoids redundant wiring to every relay. Existing wiring infrastructure leveraged. Data from LC gate RTUs also fed through station datalogger</div></div>
+    <div class="dp-item"><div class="dp-k">Chattering protection</div><div class="dp-v">Station gateway filters relay chatter. Only stable digital status transmitted in data packets (not transient bounces)</div></div>
+    <div class="dp-item"><div class="dp-k">Digital param_type_id</div><div class="dp-v">parameter_type_id = 40 (Digital). Values: 00=DOWN/DN, 01=UP. Sent on every state change</div></div>
+    <div class="dp-item"><div class="dp-k">Colour coding</div><div class="dp-v">Colour-coded cables for sensor/IoT/Gateway wiring in CT rack per Zonal Railway scheme for easy identification</div></div>
+  </div>
+</div>
+<div id="detail-ips" class="detail-panel">
+  <div class="dp-title">⚡ IPS Monitoring — Technical Detail</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Diagnostic port interface</div><div class="dp-v">RDSO/SPN/165/2023 Ver 4.0 Amdt 1.0. Modbus register mapping in Annexure-I (RDSO website). Gateway has inbuilt Modbus protocol converter</div></div>
+    <div class="dp-item"><div class="dp-k">Parameters via diagnostic port</div><div class="dp-v">VIPS 110 DC (bus), VIPS SIG-1..4 110 AC, VIPS TR-1..4 110 AC, VIPS SMR-1..5 110 DC, all DC-DC outputs, Battery charging current IIPS BATT CHAR 110 DC</div></div>
+    <div class="dp-item"><div class="dp-k">Parameters via sensors</div><div class="dp-v">110V DC bus bar voltage, all DC-DC converter outputs, battery charge/discharge current (bidirectional, 0–50 ADC), 220V AC input</div></div>
+    <div class="dp-item"><div class="dp-k">Prediction thresholds (IPS)</div><div class="dp-v">LD=90. Any output &lt; 90% of avg for 15 sec (when charging current &gt; 0+) → predictive alert. Each module has separate cause_code e.g. "IPS SMR-1 VOLT LOW"</div></div>
+    <div class="dp-item"><div class="dp-k">Failure thresholds</div><div class="dp-v">Any output &lt; Min fail value for 10 sec → failure alert e.g. "IPS 110 DC VOLT FAIL", "IPS I/P VOLT FAIL", "IPS BATT CHAR CURR FAIL"</div></div>
+    <div class="dp-item"><div class="dp-k">Power to RDPMS devices</div><div class="dp-v">Station Gateway and indoor IoTs powered from 24V DC IPS channel (N+1 config preferred). Backup: industrial UPS from same IPS AT source</div></div>
+  </div>
+</div>
+<div id="detail-spd" class="detail-panel">
+  <div class="dp-title">⚡ SPD &amp; ELD Monitoring</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">SPD monitoring</div><div class="dp-v">PF contacts of SPD where available via Data Logger. If not in datalogger, captured by IoT. Routing must not be parallel to "dirty" cables inside SPD box</div></div>
+    <div class="dp-item"><div class="dp-k">ELD channels</div><div class="dp-v">ELDCH1–ELDCH16. All digital (parameter_type_id=40). 00=no leakage, 01=leakage detected. Up to 16 channels per ELD unit</div></div>
+    <div class="dp-item"><div class="dp-k">Cable health via ML</div><div class="dp-v">ELD data + IPS room voltage + field voltage correlated by ML for voltage drop analysis → cable resistance estimation → cable health score</div></div>
+    <div class="dp-item"><div class="dp-k">SPD rating</div><div class="dp-v">Per RDSO/SPN/165/2023 Ver 4.0 + Earthing/Lightning guidelines 01.01.2025. Earthing per RDSO/SPN/197/2016</div></div>
+  </div>
+</div>
+<div id="detail-block" class="detail-panel">
+  <div class="dp-title">🔲 Block Instruments &amp; UFSBI — Technical Detail</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Block instrument types</div><div class="dp-v">SGE double line (0x32), DIODO single line (0x33), Push Button (0x34), Neal's Token (0x35). Relay PF contacts via datalogger. Line current via non-intrusive sensor</div></div>
+    <div class="dp-item"><div class="dp-k">UFSBI parameters</div><div class="dp-v">VUFSBI EQ (power supply V), IUFSBI EQ (equipment current). Relay PF contacts via datalogger/IoT. asset_type_id=0x31</div></div>
+    <div class="dp-item"><div class="dp-k">BPAC types</div><div class="dp-v">BUA (Block Proving with UAC, 0x30), BUF (with UFSBI, 0x31). Digital status of proving relays via datalogger</div></div>
+  </div>
+</div>
+
+<!-- ARROW 3 -->
+<div class="arrow-row">
+  <div class="arr-line"></div>
+  <div class="arr-label">RS232/RS485 · RJ45 Ethernet · LC Fiber (IEC 61754-20) · Modbus (IPS) · IRS S-99 (datalogger) → Station Gateway inbuilt protocol converter</div>
+  <div class="arr-line"></div>
+  <div class="arr-head"></div>
+</div>
+
+<!-- LAYER 4 -->
+<div class="section-label">④ Station Gateway — Edge computing unit (relay room rack, 24V DC IPS powered)</div>
+<div class="layer">
+  <div class="layer-badge">EDGE</div>
+  <div class="cols">
+    <div class="card" onclick="show('gw-hw')">
+      <div class="card-title">Gateway Hardware</div>
+      <div class="card-sub">Industrial embedded unit · 24×7 rugged</div>
+      <span class="card-tag tag-amber">24V DC IPS · 50 lakh event FIFO</span>
+      <span class="card-tag tag-amber">Max 70% CPU/RAM/storage</span>
+      <span class="card-tag tag-red">RDSO/SPN/144 · mTLS security</span>
+    </div>
+    <div class="card" onclick="show('gw-edge')">
+      <div class="card-title">Edge Processing</div>
+      <div class="card-sub">Basic threshold logics at edge level</div>
+      <span class="card-tag tag-amber">Threshold alerts (optional at edge)</span>
+      <span class="card-tag tag-green">Data aggregation + FIFO buffering</span>
+      <span class="card-tag tag-green">Protocol conversion (Modbus/S-99)</span>
+    </div>
+    <div class="card" onclick="show('gw-timesync')">
+      <div class="card-title">Time Synchronisation</div>
+      <div class="card-sub">IRNSS GPS clock (mandatory fallback)</div>
+      <span class="card-tag tag-blue">Primary: NTP API from RDPMS app</span>
+      <span class="card-tag tag-teal">Fallback: GPS/IRNSS onboard</span>
+      <span class="card-tag tag-blue">Syncs all IoTs from gateway</span>
+    </div>
+    <div class="card" onclick="show('gw-comm')">
+      <div class="card-title">Gateway→Cloud Comm</div>
+      <div class="card-sub">OFC/MPLS primary + 4G/LTE redundant</div>
+      <span class="card-tag tag-blue">Primary: Railway OFC/MPLS</span>
+      <span class="card-tag tag-teal">Backup: 4G/5G/LTE mandatory</span>
+      <span class="card-tag tag-amber">Min 10 Mbps · MQTT over mTLS</span>
+    </div>
+    <div class="card" onclick="show('gw-pkt')">
+      <div class="card-title">Data Packet Format</div>
+      <div class="card-sub">Standard Annexure B format (JSON)</div>
+      <span class="card-tag tag-purple">MQTT Pub/Sub · Topic: parameter/{stngw_id}</span>
+      <span class="card-tag tag-purple">stngw_id: 4-byte hex (zone+div+stn+gw)</span>
+      <span class="card-tag tag-purple">para_id: 4-byte hex (asset+param type)</span>
+    </div>
+    <div class="card" onclick="show('gw-health')">
+      <div class="card-title">Health Monitoring</div>
+      <div class="card-sub">Self + IoT + sensor + network health</div>
+      <span class="card-tag tag-red">sh_id, ioth_id, stngwh_id, neth_id</span>
+      <span class="card-tag tag-red">Health packet every 30 min</span>
+      <span class="card-tag tag-red">Topic: rdpms_health/{stngw_id}</span>
+    </div>
+  </div>
+</div>
+
+<div id="detail-gw-hw" class="detail-panel">
+  <div class="dp-title">🖥️ Station Gateway Hardware Specs</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Power</div><div class="dp-v">24V DC (+20%/−30%) from IPS (dedicated N+1 module preferred). Backup: industrial UPS (230V AC, input from IPS selective AT)</div></div>
+    <div class="dp-item"><div class="dp-k">Memory</div><div class="dp-v">Minimum 50 lakh (5,000,000) events FIFO. Power-fail safe. No event loss on power/comm failure</div></div>
+    <div class="dp-item"><div class="dp-k">Interfaces</div><div class="dp-v">Ethernet (RJ45), RS485/RS232 serial, LC fiber port (OFC), WiFi, LoRa, Zigbee, 4G/LTE modem. All configurable. Unused ports disabled/blocked</div></div>
+    <div class="dp-item"><div class="dp-k">Protocol converters (built-in)</div><div class="dp-v">IRS S-99 (Data Logger), Modbus (IPS per SPN/165/2023), MSDAC/ELD protocol (if OEM-shared). Must not interfere with equipment operation</div></div>
+    <div class="dp-item"><div class="dp-k">Security</div><div class="dp-v">TEC 31318:2025. mTLS: RSA 2048-bit entity certs, 4096-bit CA, SHA-256. OCSP/CRL revocation. NCCS ITSAR001962411 cipher suites</div></div>
+    <div class="dp-item"><div class="dp-k">Cabinet</div><div class="dp-v">Modular, ergonomic, powder-coated, locking. Colour-coded cables in CT rack. "Indian Railway Property" etched. Serial no, month/year, rating on nameplate</div></div>
+    <div class="dp-item"><div class="dp-k">Remote access</div><div class="dp-v">Configuration from RDPMS Application (as per Annexure A). Local config via laptop/mobile with audit log</div></div>
+    <div class="dp-item"><div class="dp-k">GPS module</div><div class="dp-v">IRNSS (Indian Regional Navigation Satellite System) clock. Acts as time source when NTP unavailable</div></div>
+    <div class="dp-item"><div class="dp-k">Testing</div><div class="dp-v">RDSO/SPN/144 environmental tests at Govt/NABL lab. 72 hr endurance (type test). Security vulnerability test + STQC certification for software</div></div>
+  </div>
+</div>
+<div id="detail-gw-pkt" class="detail-panel">
+  <div class="dp-title">📦 MQTT Data Packet Structure (Annexure B)</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">stngw_id structure</div><div class="dp-v">4 bytes hex: zone_id (1B) + division_id (1B) + station_id (1B) + stngw_number_id (1B). Example MIU NCR/PYRJ = 04_02_12_00</div></div>
+    <div class="dp-item"><div class="dp-k">para_id structure</div><div class="dp-v">4 bytes hex: asset_type_id (1B) + asset_number_id (1B) + parameter_type_id (1B) + parameter_representation_id (1B)</div></div>
+    <div class="dp-item"><div class="dp-k">MQTT topics</div><div class="dp-v">parameter/{stngw_id}/{vcc} — continuous. parameter_e/{stngw_id}/{vcc} — event-based. rdpms_health/{stngw_id}/{vcc} — health. cmd/{vcc}/{stngw_id} — config</div></div>
+    <div class="dp-item"><div class="dp-k">Publish/Subscribe model</div><div class="dp-v">Gateway publishes data; RDPMS Application subscribes. Application publishes config commands; Gateway subscribes. Bidirectional via ISP</div></div>
+    <div class="dp-item"><div class="dp-k">Timestamp format</div><div class="dp-v">prt: "DD-MM-YYYY HH:mm:ss.SSS IST". Example: "04-11-2025 16:27:45.123". Event arrays: first value timestamp only; rest at 20ms intervals</div></div>
+    <div class="dp-item"><div class="dp-k">Request ID (rqi)</div><div class="dp-v">Globally unique string per packet (ULID format). Example: "01JMCG7JS749C1NEGP9BWXE1XP". Used for correlation and deduplication</div></div>
+  </div>
+</div>
+<div id="detail-gw-comm" class="detail-panel">
+  <div class="dp-title">📡 Gateway→Cloud Communication</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Primary medium</div><div class="dp-v">Railway OFC/MPLS network. Dark fiber or IP network. Minimum 10 Mbps (increase per station size — Zonal Railway decides)</div></div>
+    <div class="dp-item"><div class="dp-k">Redundant medium</div><div class="dp-v">4G/5G/LTE — mandatory as backup. Operates in parallel with OFC. Automatic failover</div></div>
+    <div class="dp-item"><div class="dp-k">Transport protocol</div><div class="dp-v">MQTT over TCP/IP port 8883. mTLS authentication (mutual TLS). All data encrypted end-to-end</div></div>
+    <div class="dp-item"><div class="dp-k">Security layer</div><div class="dp-v">mTLS: Station Gateway (client) ↔ ISP (server). RSA 2048-bit key + vendor CA-signed certificate. Session keys per connection. NCCS ITSAR001962411 cipher suites</div></div>
+  </div>
+</div>
+<div id="detail-gw-timesync" class="detail-panel">
+  <div class="dp-title">🕐 Time Synchronisation Architecture</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Primary source</div><div class="dp-v">NTP API-based server provided by RDPMS Application. Time sync command sent by application to gateway (standard Annexure B data packet)</div></div>
+    <div class="dp-item"><div class="dp-k">Fallback source</div><div class="dp-v">Onboard GPS with IRNSS (Indian Regional Navigation Satellite System) receiver. Used when network unavailable or NTP API unreachable</div></div>
+    <div class="dp-item"><div class="dp-k">IoT sync</div><div class="dp-v">All IoT devices synchronized from their Station Gateway. No direct GPS on IoT units required</div></div>
+    <div class="dp-item"><div class="dp-k">Why critical</div><div class="dp-v">ML models require accurate timestamps across all IoTs for correlation. Point machine 20ms sample arrays must be precisely aligned for signature analysis</div></div>
+  </div>
+</div>
+<div id="detail-gw-health" class="detail-panel">
+  <div class="dp-title">❤️ Health Monitoring Packets</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Sensor health (sh_id)</div><div class="dp-v">sh_id=01: "Sensor Faulty". sh_id=00: "Sensor Healthy". Sent with para_id for correlation. Logical detection via value inconsistency</div></div>
+    <div class="dp-item"><div class="dp-k">IoT health (ioth_id)</div><div class="dp-v">ioth_id=01: "IoT Faulty". Sent with all para_ids of faulty IoT. ioth_id=00: "IoT Healthy"</div></div>
+    <div class="dp-item"><div class="dp-k">Gateway health (stngwh_id)</div><div class="dp-v">stngwh_id=01: "Station gateway Faulty". stngwh_id=00: healthy. Sent in rdpms_health packet</div></div>
+    <div class="dp-item"><div class="dp-k">Network health (neth_id)</div><div class="dp-v">neth_id=01: "Network Faulty". net_des: text description of which network failed. neth_id=00: healthy</div></div>
+    <div class="dp-item"><div class="dp-k">Frequency</div><div class="dp-v">Health packet sent every 30 min default (config_id=02, config_val=30). Configurable from RDPMS Application</div></div>
+  </div>
+</div>
+<div id="detail-gw-edge" class="detail-panel">
+  <div class="dp-title">🔄 Edge Computing &amp; Processing</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Primary role</div><div class="dp-v">Collect, aggregate, buffer, and forward standard-format data packets to RDPMS Application via ISP. Protocol conversion for datalogger/IPS/MSDAC</div></div>
+    <div class="dp-item"><div class="dp-k">Optional edge logic</div><div class="dp-v">Threshold-based hard logics MAY be processed at gateway as additional feature. Full AI/ML and all standard logics (Annexure C) run in RDPMS Application only</div></div>
+    <div class="dp-item"><div class="dp-k">Interoperability</div><div class="dp-v">Standard data format ensures any vendor's gateway works with any vendor's application software. Multi-vendor co-existence supported</div></div>
+  </div>
+</div>
+
+<!-- ARROW 4 -->
+<div class="arrow-row">
+  <div class="arr-line"></div>
+  <div class="arr-label">MQTT over mTLS · Railway OFC/MPLS (primary, min 10 Mbps) + 4G/LTE (mandatory backup) · Standard Annexure B JSON packets</div>
+  <div class="arr-line"></div>
+  <div class="arr-head"></div>
+</div>
+
+<!-- LAYER 5 -->
+<div class="section-label">⑤ Intermediate Service Platform (ISP) — Secure middleware / cloud gateway</div>
+<div class="layer">
+  <div class="layer-badge">ISP</div>
+  <div class="cols">
+    <div class="card" onclick="show('isp')">
+      <div class="card-title">ISP — Middleware</div>
+      <div class="card-sub">Between gateway and RDPMS application</div>
+      <span class="card-tag tag-purple">mTLS TCP server (port 8883)</span>
+      <span class="card-tag tag-purple">Bidirectional data + config relay</span>
+      <span class="card-tag tag-purple">Open-source or vendor platform</span>
+    </div>
+    <div class="card" onclick="show('isp-fn')">
+      <div class="card-title">ISP Functions</div>
+      <div class="card-sub">Smart middleware capabilities</div>
+      <span class="card-tag tag-purple">Time sync management</span>
+      <span class="card-tag tag-purple">System discovery + config commands</span>
+      <span class="card-tag tag-purple">Continuous param monitoring relay</span>
+    </div>
+    <div class="card" onclick="show('isp-sec')">
+      <div class="card-title">ISP Security</div>
+      <div class="card-sub">Vendor CA certificate architecture</div>
+      <span class="card-tag tag-red">isp.crt signed by Vendor CA (4096-bit)</span>
+      <span class="card-tag tag-red">Verifies SG + CG client certs</span>
+      <span class="card-tag tag-red">CRL / OCSP certificate revocation</span>
+    </div>
+    <div class="card" onclick="show('railway-cloud')">
+      <div class="card-title">Railway Cloud (CRIS)</div>
+      <div class="card-sub">One copy of all params to CRIS cloud</div>
+      <span class="card-tag tag-teal">From gateway/ISP/App as decided by Railway</span>
+      <span class="card-tag tag-teal">Railway custodian of all raw data</span>
+      <span class="card-tag tag-teal">Min 2 years data retention</span>
+    </div>
+  </div>
+</div>
+
+<div id="detail-isp" class="detail-panel">
+  <div class="dp-title">🔀 ISP — Intermediate Service Platform</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Role</div><div class="dp-v">Secure middleware between Station Gateway(s) and RDPMS Application. Manages all data/command flows. Vendor may use own platform, open-source, or RDSO-advised platform</div></div>
+    <div class="dp-item"><div class="dp-k">Architecture</div><div class="dp-v">TCP server for Station Gateways (SGs) and Cloud Gateway (CG for RDPMS Application). Both authenticate via mTLS using vendor CA-signed certificates</div></div>
+    <div class="dp-item"><div class="dp-k">Data flows managed</div><div class="dp-v">SG → RDPMS App: parameter data, event data, health packets. RDPMS App → SG: config commands, time sync. All bidirectional</div></div>
+    <div class="dp-item"><div class="dp-k">Hosting</div><div class="dp-v">As decided by Zonal Railway. Server must have storage for min 2 years of all data</div></div>
+  </div>
+</div>
+<div id="detail-isp-fn" class="detail-panel">
+  <div class="dp-title">🔧 ISP Functions Detail</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Time synchronisation</div><div class="dp-v">Relays time sync commands from RDPMS Application to all Station Gateways. Ensures all nodes use same reference time (UTC+5:30 IST)</div></div>
+    <div class="dp-item"><div class="dp-k">System discovery</div><div class="dp-v">Tracks connected gateways and their status. Enables application to know which stations are online and communicating</div></div>
+    <div class="dp-item"><div class="dp-k">Config relay</div><div class="dp-v">Forwards configuration commands (config_id, config_val) from RDPMS Application to target Gateway. Returns configuration confirmation packet</div></div>
+    <div class="dp-item"><div class="dp-k">SMMS integration</div><div class="dp-v">Application exposes API for SMMS to pull telemetry data: /get_asset_telemetry/{zc}/{dc}/{sc}/{smms_asset_code}/{para_id}</div></div>
+  </div>
+</div>
+<div id="detail-isp-sec" class="detail-panel">
+  <div class="dp-title">🔐 mTLS Certificate Architecture</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Certificate Authority</div><div class="dp-v">Vendor acts as own CA. CA key: 4096-bit RSA. CA cert: validity 36500 days. Signed with SHA-256. Issues all entity certificates</div></div>
+    <div class="dp-item"><div class="dp-k">Entity certificates</div><div class="dp-v">ISP (server_cert), Cloud Gateway CG (client_cert), Station Gateways SG1..N (client_cert). All 2048-bit RSA, 36500-day validity, signed by vendor CA</div></div>
+    <div class="dp-item"><div class="dp-k">Handshake flow</div><div class="dp-v">TCP → TLS ClientHello → ServerHello + server cert → Client verifies → Client sends own cert → Server verifies → Key exchange → Encrypted data flow</div></div>
+    <div class="dp-item"><div class="dp-k">Cipher suites</div><div class="dp-v">As prescribed in ITSAR No: ITSAR001962411, National Centre for Communication Security (NCCS), Dept of Telecom, GoI</div></div>
+    <div class="dp-item"><div class="dp-k">RDPMS app security cert</div><div class="dp-v">OWASP Top 10 compliance. STQC (MeitY) security testing and "Safe to Host" certificate mandatory</div></div>
+  </div>
+</div>
+<div id="detail-railway-cloud" class="detail-panel">
+  <div class="dp-title">☁️ Railway Cloud (CRIS) Integration</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Data custodianship</div><div class="dp-v">Indian Railways is custodian of all RDPMS data. One copy of all parameters sent to Railway Cloud (CRIS or as decided by Railway management)</div></div>
+    <div class="dp-item"><div class="dp-k">API format</div><div class="dp-v">Standard APIs per Annexure A &amp; B. SMMS pulls telemetry via /get_asset_telemetry API. Common Dashboard APIs per Annexure F</div></div>
+    <div class="dp-item"><div class="dp-k">Common Dashboard</div><div class="dp-v">Single dashboard for Railway management accessing reports from ALL vendors' RDPMS applications via standard APIs (Annexure F)</div></div>
+    <div class="dp-item"><div class="dp-k">IP ownership</div><div class="dp-v">AI models and algorithms developed using Railway data are property of Indian Railways. No vendor proprietary claim. Models shared with Railways on request</div></div>
+  </div>
+</div>
+
+<!-- ARROW 5 -->
+<div class="arrow-row">
+  <div class="arr-line"></div>
+  <div class="arr-label">Standard Annexure B JSON · MQTT Pub/Sub · Vendor CA mTLS · Bidirectional: data + config + health + time sync</div>
+  <div class="arr-line"></div>
+  <div class="arr-head"></div>
+</div>
+
+<!-- LAYER 6 -->
+<div class="section-label">⑥ RDPMS Application Software — Cloud-hosted AI/ML engine &amp; dashboard</div>
+<div class="layer">
+  <div class="layer-badge">CLOUD APP</div>
+  <div class="cols">
+    <div class="card" onclick="show('app-logic')">
+      <div class="card-title">Standard Hard Logics</div>
+      <div class="card-sub">Annexure C threshold rules</div>
+      <span class="card-tag tag-red">IPS: 19 prediction + 18 failure logics</span>
+      <span class="card-tag tag-red">Point: LD1=80%, LD2=90%, HD=150%</span>
+      <span class="card-tag tag-red">10-sec confirm (failure) / 15-sec (predict)</span>
+    </div>
+    <div class="card" onclick="show('app-ml')">
+      <div class="card-title">AI / ML Engine</div>
+      <div class="card-sub">ISO/IEC JTC 1/SC 42 compliant</div>
+      <span class="card-tag tag-purple">Supervised + unsupervised learning</span>
+      <span class="card-tag tag-purple">Remaining Useful Life (RUL) estimation</span>
+      <span class="card-tag tag-purple">Adaptive learning from alert feedback</span>
+    </div>
+    <div class="card" onclick="show('app-alert')">
+      <div class="card-title">Alert Generation</div>
+      <div class="card-sub">SMS + mobile + PC + divisional control</div>
+      <span class="card-tag tag-red">Failure alerts with cause_code</span>
+      <span class="card-tag tag-amber">Predictive alerts with probable cause</span>
+      <span class="card-tag tag-red">Sensor/IoT/GW/network fault alerts</span>
+    </div>
+    <div class="card" onclick="show('app-ui')">
+      <div class="card-title">User Interface</div>
+      <div class="card-sub">Web + Android + iOS apps</div>
+      <span class="card-tag tag-blue">Circuit-form + tabular param display</span>
+      <span class="card-tag tag-blue">Role-based access (HQ/Div/Station/Guest)</span>
+      <span class="card-tag tag-blue">OTP + device authentication</span>
+    </div>
+    <div class="card" onclick="show('app-perf')">
+      <div class="card-title">Performance KPIs</div>
+      <div class="card-sub">Mandatory post-commissioning targets</div>
+      <span class="card-tag tag-green">&gt;60% true alert rate (failure)</span>
+      <span class="card-tag tag-green">&gt;60% true predictive alert rate</span>
+      <span class="card-tag tag-green">&gt;60% failure coverage of monitored assets</span>
+    </div>
+    <div class="card" onclick="show('app-smms')">
+      <div class="card-title">SMMS + Common Dashboard</div>
+      <div class="card-sub">CRIS integration + Annexure F APIs</div>
+      <span class="card-tag tag-teal">Standard APIs for all vendor apps</span>
+      <span class="card-tag tag-teal">Asset metadata from SMMS</span>
+      <span class="card-tag tag-teal">Reports accessible by Railway management</span>
+    </div>
+  </div>
+</div>
+
+<div id="detail-app-logic" class="detail-panel">
+  <div class="dp-title">🔴 Standard Threshold Logics (Annexure C)</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">IPS prediction (LD=90)</div><div class="dp-v">Any output &lt; 90% of avg 15-day value for 15 sec → predictive alert. 19 prediction logics covering 110V DC, all AC modules, SMR1-5, all DC-DC converters, battery charge current</div></div>
+    <div class="dp-item"><div class="dp-k">IPS failure</div><div class="dp-v">Any output &lt; Min fail value for 10 sec → failure alert. 18 failure logics. cause_codes: "IPS 110 DC VOLT FAIL", "IPS I/P VOLT FAIL", "IPS BATT CHAR CURR FAIL" etc.</div></div>
+    <div class="dp-item"><div class="dp-k">Point prediction (LD1=80, LD2=90, HD=150)</div><div class="dp-v">NWCR UP + IIPS Batt Char &gt; 0+ + VIPS≥min safe + (VPT &lt; LD1% avg OR IPT &lt; LD1% avg) during entire NWCR UP → "PT N VOLT/CURR LOW" predictive alert</div></div>
+    <div class="dp-item"><div class="dp-k">Point failure detection</div><div class="dp-v">NWKR/RWKR does not pick up within configured time after motor operation → "PT STUCK". VPT &lt; min fail for 10 sec → "PT VOLT FAIL"</div></div>
+    <div class="dp-item"><div class="dp-k">Signal failure</div><div class="dp-v">HECR DOWN + HR UP → "SIG LAMP FAIL". Aspect V &lt; min fail → "SIG VOLT FAIL". HPR V &lt; min safe → "SIG FEED FAIL"</div></div>
+    <div class="dp-item"><div class="dp-k">Avg value calculation</div><div class="dp-v">Rolling 15-day average (configurable) excluding failure data and maintenance activity periods. Recounted after asset replacement</div></div>
+    <div class="dp-item"><div class="dp-k">Transient filtering</div><div class="dp-v">Predictive: deviation must persist for at least 15 sec (continuous). Failure: 10 sec sustained. Per-operation check for point/ELB</div></div>
+    <div class="dp-item"><div class="dp-k">Threshold boundaries</div><div class="dp-v">Min safe = pre-failure warning boundary. Min fail = definitive failure boundary. Both configured by Zonal Railway per site/asset manual (marked * in Annexure A)</div></div>
+  </div>
+</div>
+<div id="detail-app-ml" class="detail-panel">
+  <div class="dp-title">🤖 AI/ML Engine — Technical Architecture</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Standards</div><div class="dp-v">ISO/IEC JTC 1/SC 42 (AI standards). Algorithms are Indian Railways property. No vendor IP rights on models developed from Railway data</div></div>
+    <div class="dp-item"><div class="dp-k">Learning approach</div><div class="dp-v">Phase 1: Supervised learning (known failures as training labels). Phase 2: Increasingly automated using AI techniques. Cross-station data from all RDPMS-monitored stations</div></div>
+    <div class="dp-item"><div class="dp-k">RUL prediction</div><div class="dp-v">Remaining Useful Life estimation for each asset. Based on degradation trend in V/I signatures, operation time trends, environmental correlation</div></div>
+    <div class="dp-item"><div class="dp-k">Failure data handling</div><div class="dp-v">Deterministic failure reported → ML deep data screening to relate pattern and update model. Maintenance activity (forced shutdown) → data discarded to prevent wrong learning</div></div>
+    <div class="dp-item"><div class="dp-k">Point machine ML inputs</div><div class="dp-v">Motor V+I signature during full N↔R operation, operation time, slipping V+I pattern, alert feedback, temp, humidity</div></div>
+    <div class="dp-item"><div class="dp-k">IPS battery ML inputs</div><div class="dp-v">Charging current pattern (discharged→charged), discharging pattern, V during charge/discharge, V at full charge, alert feedback, weather (temp+humidity)</div></div>
+    <div class="dp-item"><div class="dp-k">Alert combination</div><div class="dp-v">Predictive alerts = hard logic thresholds (Annexure C) COMBINED with ML model outputs. Both sources shown separately in UI for transparency</div></div>
+    <div class="dp-item"><div class="dp-k">Model review</div><div class="dp-v">Periodic review by RDSO/Zonal Railways. Feedback implemented by vendor. Mechanism for cross-Railway model evaluation decided by RDSO</div></div>
+  </div>
+</div>
+<div id="detail-app-alert" class="detail-panel">
+  <div class="dp-title">🚨 Alert Mechanism (Annexure D)</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Alert types</div><div class="dp-v">1. Failure alert (asset has failed). 2. Predictive alert (asset likely to fail). 3. Sensor/IoT/Gateway/Network health alert. 4. Cybersecurity alert (unauthorized login/data theft)</div></div>
+    <div class="dp-item"><div class="dp-k">Alert delivery</div><div class="dp-v">Mobile app (Android + iOS) push notification. PC/web app. SMS to registered mobile numbers. Divisional Control notification</div></div>
+    <div class="dp-item"><div class="dp-k">Alert content</div><div class="dp-v">Asset ID, station, parameter name, current value, threshold breached, cause_code, cause_detail, timestamp, alert type (failure/predictive)</div></div>
+    <div class="dp-item"><div class="dp-k">Performance target</div><div class="dp-v">&gt;60% true+partially-true alerts (failure), &gt;60% (predictive), &gt;60% failure coverage — all within 6 months of commissioning</div></div>
+  </div>
+</div>
+<div id="detail-app-ui" class="detail-panel">
+  <div class="dp-title">🖥️ User Interface (Annexure E &amp; G)</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">Access modes</div><div class="dp-v">Web browser (desktop/laptop), Android app, iOS app. Vendor provides lifetime compatibility support for all OS/browser updates</div></div>
+    <div class="dp-item"><div class="dp-k">Parameter display</div><div class="dp-v">Circuit-form view (mimics relay circuit diagrams for maintainer understanding) + tabular view + trend graphs. Both views mandatory</div></div>
+    <div class="dp-item"><div class="dp-k">User roles</div><div class="dp-v">HQ Level: monitor + reports (no control). Division Level: monitor + reports (no control). Station Level: acknowledge + monitor + reports + control. Guest: monitor only</div></div>
+    <div class="dp-item"><div class="dp-k">Authentication</div><div class="dp-v">Username + password + OTP (first login). Device-linked (device ID + mobile number). Auto-login after first auth. One mobile + one desktop per user</div></div>
+    <div class="dp-item"><div class="dp-k">Reports</div><div class="dp-v">Standard report formats per Annexure E. Alert history, parameter trends, asset health scores, MTTR analysis, ML model performance. Configurable date ranges</div></div>
+  </div>
+</div>
+<div id="detail-app-perf" class="detail-panel">
+  <div class="dp-title">📊 Performance KPIs &amp; Evaluation</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">KPI-i: Failure alert accuracy</div><div class="dp-v">% of (True + Partially True) alerts out of total failure alerts generated. Target: &gt;60% at end of 6 months after commissioning</div></div>
+    <div class="dp-item"><div class="dp-k">KPI-ii: Predictive alert accuracy</div><div class="dp-v">% of (True + Partially True) predictive alerts out of total predictive alerts. Target: &gt;60% at end of 6 months</div></div>
+    <div class="dp-item"><div class="dp-k">KPI-iii: Failure coverage</div><div class="dp-v">% of (True + Partially True) failure alerts out of TOTAL actual failures at RDPMS-monitored stations. Target: &gt;60% at 6 months</div></div>
+    <div class="dp-item"><div class="dp-k">Data retention</div><div class="dp-v">Server storage for minimum 2 years of all parameters from all stations</div></div>
+    <div class="dp-item"><div class="dp-k">Warranty</div><div class="dp-v">3 years from commissioning. Covers hardware, software, networking accessories, SIM charges, sensor recalibration, software augmentation for yard changes</div></div>
+  </div>
+</div>
+<div id="detail-app-smms" class="detail-panel">
+  <div class="dp-title">🔗 SMMS &amp; Common Dashboard Integration</div>
+  <div class="dp-grid">
+    <div class="dp-item"><div class="dp-k">SMMS (hosted by CRIS)</div><div class="dp-v">Signalling Maintenance Management System. Centralized maintenance record platform. RDPMS syncs asset metadata from SMMS, sends telemetry to SMMS on request</div></div>
+    <div class="dp-item"><div class="dp-k">RDPMS → SMMS</div><div class="dp-v">/get_asset_telemetry API: provides last known parameter value + timestamp for any asset. Called by SMMS providing zc, dc, sc, smms_asset_code, para_id</div></div>
+    <div class="dp-item"><div class="dp-k">Common dashboard APIs (Annexure F)</div><div class="dp-v">Standard APIs that ALL vendors must implement. Allows single Railway-management dashboard to pull reports from any vendor's RDPMS application</div></div>
+    <div class="dp-item"><div class="dp-k">Cybersecurity alert</div><div class="dp-v">RDPMS detects unauthorized login attempts, suspicious activity, data theft. Notifies stakeholders immediately. Vendor malpractice: all contracts rescinded, communication blocked at all locations</div></div>
+  </div>
+</div>
+
+<div class="footer">
+  <strong>RDSO/SPN/257/2025 v2.0 · 31.12.2025</strong> · Prepared: ADE/Sig &amp; SSRE/S&T · Checked: Dir/Sig-V · Issued: ED/Sig-II · Click any block for full technical specs
+</div>
+
+</div><!-- end wrap -->
+
+<script>
+function show(id) {
+  var all = document.querySelectorAll('.detail-panel');
+  var target = document.getElementById('detail-' + id);
+  var isOpen = target && target.classList.contains('open');
+  all.forEach(function(p) { p.classList.remove('open'); });
+  document.querySelectorAll('.card').forEach(function(c) { c.classList.remove('active'); });
+  if (!isOpen && target) {
+    target.classList.add('open');
+    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    document.querySelectorAll('[onclick="show(\'' + id + '\')"]').forEach(function(c) { c.classList.add('active'); });
+  }
+}
+</script>
+</body>
+</html>
